@@ -17,7 +17,6 @@ import {UserService} from "@/modules/db/services/user/UserService";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {DomainEvents} from "@/modules/events/DomainEvents";
 import {connectOperator} from "@/examples/functions/connectOperator";
-import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
 import {RabbitMQService} from "@/modules/queue/RabbitMQService";
 import {TelegramMessageHandler} from "@/modules/adapters/telegram/TelegramMessageHandler";
 import {MessageBuilder} from "@/modules/message/MessageBuilder";
@@ -38,6 +37,7 @@ import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicato
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
+import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
 
 dotenv.config();
 
@@ -61,6 +61,12 @@ async function main() {
     appLogger.debug("Приложение начало работу");
 
     const envConfigManager = new EnvConfigManager()
+
+    console.log('envConfigManager:', envConfigManager);
+    console.log('typeof envConfigManager:', typeof envConfigManager);
+    console.log('envConfigManager.constructor.name:', envConfigManager.constructor.name);
+    console.log('Available methods:', Object.getOwnPropertyNames(Object.getPrototypeOf(envConfigManager)));
+    console.log('Has getAiToken:', typeof envConfigManager.getAiToken);
 
     const userService = new UserService();
 

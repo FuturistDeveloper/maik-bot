@@ -7,6 +7,8 @@ import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 
 dotenv.config();
 
+const isDevelopment = process.env.NODE_ENV === 'development';
+
 export const AppDataSource = new DataSource({
     type: 'postgres',
     host: process.env.PG_HOST,
@@ -15,9 +17,13 @@ export const AppDataSource = new DataSource({
     password: process.env.PG_PASSWORD,
     database: process.env.PG_DB,
 
-    entities: [Conversation, Summary, User],
-    //todo: не работает на проде
-    migrations: ['src/modules/db/migrations/*.ts'],
+    entities: isDevelopment
+        ? [Conversation, Summary, User]
+        : ['dist/src/modules/db/entities/*.js'],
+
+    migrations: isDevelopment
+        ? ['src/modules/db/migrations/*.ts']
+        : ['dist/src/modules/db/migrations/*.js'],
     synchronize: false,
     logging: false,
 });

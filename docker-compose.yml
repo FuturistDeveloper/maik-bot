@@ -3,18 +3,18 @@ version: '3.8'
 services:
   postgres:
     image: postgres:15-alpine
-    container_name: ai-companion-postgres
+    container_name: ${PROJECT_PREFIX}-postgres
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${PG_DB}
       POSTGRES_USER: ${PG_USER}
       POSTGRES_PASSWORD: ${PG_PASSWORD}
     ports:
-      - "${PG_PORT:-5432}:5432"
+      - "127.0.0.1:${PG_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
-      - ai-companion-network
+      - app-network
     healthcheck:
       test: [ "CMD-SHELL", "pg_isready -U ${PG_USER} -d ${PG_DB}" ]
       interval: 10s
@@ -23,14 +23,14 @@ services:
 
   qdrant:
     image: qdrant/qdrant:latest
-    container_name: ai-companion-qdrant
+    container_name: ${PROJECT_PREFIX}-qdrant
     restart: unless-stopped
     ports:
-      - "${QDRANT_PORT:-6333}:6333"
+      - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
     volumes:
       - qdrant_data:/qdrant/storage
     networks:
-      - ai-companion-network
+      - app-network
     environment:
       - QDRANT__SERVICE__HTTP_PORT=6333
       - QDRANT__SERVICE__GRPC_PORT=6334
@@ -42,8 +42,8 @@ services:
 
   rabbitmq:
     image: rabbitmq:3.12-management
-    container_name: ai-companion-rabbitmq
-    hostname: rabbitmq
+    container_name: ${PROJECT_PREFIX}-rabbitmq
+    hostname: ${PROJECT_PREFIX}-rabbitmq
     restart: unless-stopped
 
     environment:
@@ -52,8 +52,8 @@ services:
       RABBITMQ_DEFAULT_VHOST: /
 
     ports:
-      - "${RABBITMQ_AMQP_PORT:-5672}:5672"
-      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+      - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
 
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq/mnesia
@@ -62,7 +62,7 @@ services:
       - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
 
     networks:
-      - ai-companion-network
+      - app-network
 
     healthcheck:
       test: [ "CMD", "rabbitmq-diagnostics", "ping" ]
@@ -80,16 +80,21 @@ services:
           memory: 256M
           cpus: '0.25'
 
-
 volumes:
   postgres_data:
     driver: local
+    name: ${PROJECT_PREFIX}_postgres_data
   qdrant_data:
     driver: local
+    name: ${PROJECT_PREFIX}_qdrant_data
   rabbitmq_data:
     driver: local
+    name: ${PROJECT_PREFIX}_rabbitmq_data
   rabbitmq_logs:
     driver: local
+    name: ${PROJECT_PREFIX}_rabbitmq_logs
+
 networks:
-  ai-companion-network:
+  app-network:
     driver: bridge
+    name: ${PROJECT_PREFIX}-network

@@ -35,6 +35,8 @@ export class MessageHandler {
     async handleMessage(message: IMessage): Promise<void> {
         const startTime = Date.now();
 
+        console.log("input message", message);
+
         try {
             this.logger.debug("Начало обработки сообщения", {
                 userId: message.userId,
@@ -51,7 +53,7 @@ export class MessageHandler {
             }
 
             DomainEvents.publish("ReceiveMessage", {user, message})
-            
+
             const aiResponse = await this.processWithAI(message, user.id);
 
             await this.sendResponseToUser(message, aiResponse);

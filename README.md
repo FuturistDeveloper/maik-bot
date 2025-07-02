@@ -11,7 +11,7 @@ npm run typeorm migration:run -- -d src/modules/db/AppDataSource.ts
 откад последней миграции
 npm run typeorm migration:revert
 
-OPENAI_API_KEY=
+AI_API_KEY=
 LOG_LEVEL=DEBUG
 NODE_ENV=development
 APP_VERSION= 0.0.1

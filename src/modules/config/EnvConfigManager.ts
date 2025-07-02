@@ -27,7 +27,7 @@ export class EnvConfigManager {
 
     getAiToken(): string {
         this.validateEnvKeys(["AI_API_KEY"])
-        return process.env.OPENAI_API_KEY!
+        return process.env.AI_API_KEY!
     }
 
     getTelegramAdminConfig(): ITelegramAdminConfig {
@@ -108,12 +108,12 @@ export class EnvConfigManager {
 
     getQdrantConfig(): IQdrantConfig {
         this.validateEnvKeys([
-            "OPENAI_API_KEY",
+            "AI_API_KEY",
             "QDRANT_URL",
             "QDRANT_API_KEY",
         ])
         return {
-            openaiApiKey: process.env.OPENAI_API_KEY!,
+            openaiApiKey: process.env.AI_API_KEY!,
             qdrantUrl: process.env.QDRANT_URL!,
             qdrantApiKey: process.env.QDRANT_API_KEY!,
             embeddingModel: process.env.QDRANT_EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODEL,

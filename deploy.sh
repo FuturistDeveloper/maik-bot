@@ -2,7 +2,7 @@
 
 # Конфигурация
 SERVER_USER="root"
-SERVER_HOST="38.180.90.76"
+SERVER_HOST="193.233.233.217"
 SERVER_PATH="/root/futurist-ai-agent"
 APP_NAME="futurist-ai-agent"
 
