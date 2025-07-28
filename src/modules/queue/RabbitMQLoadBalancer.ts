@@ -7,6 +7,8 @@ import {ILoadBalancerConfig} from "@/modules/queue/interfaces/ILoadBalancerConfi
 import {ILoadBalancerMetrics} from "@/modules/queue/interfaces/ILoadBalancerMetrics";
 import {IConsumerMetrics} from "@/modules/queue/interfaces/IConsumerMetrics";
 import {DomainEvents} from "@/modules/events/DomainEvents";
+import {DLQMessageHandler} from "@/modules/queue/dlq/DLQMessageHandler";
+import {DeadLetterQueueHandler} from "@/modules/queue/dlq/DeadLetterQueueHandler";
 
 export class RabbitMQLoadBalancer {
     private connection: ChannelModel | null = null;
@@ -22,6 +24,8 @@ export class RabbitMQLoadBalancer {
     private lastScaleUpTime = 0;
     private lastScaleDownTime = 0;
     private startTime: Date;
+    private dlqHandler: DeadLetterQueueHandler | null = null;
+    private dlqMessageHandler: DLQMessageHandler | null = null;
 
     constructor(
         messageHandler: MessageHandler,
@@ -30,6 +34,7 @@ export class RabbitMQLoadBalancer {
         this.messageHandler = messageHandler;
         this.logger = LoggerFactory.create(this.constructor.name);
         this.startTime = new Date();
+        this.dlqMessageHandler = new DLQMessageHandler(messageHandler);
 
         // Загружаем конфигурацию из переменных окружения или используем переданные значения
         this.config = {
@@ -62,6 +67,7 @@ export class RabbitMQLoadBalancer {
         try {
             await this.connect();
             await this.startInitialConsumers();
+            await this.startDLQHandler();
             this.startMonitoring();
             this.isRunning = true;
 
@@ -80,6 +86,9 @@ export class RabbitMQLoadBalancer {
             this.checkInterval = null;
         }
 
+        if (this.dlqHandler) {
+            await this.dlqHandler.stop();
+        }
         // Останавливаем всех consumer'ов
         const stopPromises = Array.from(this.consumers.values()).map(consumer =>
             consumer.stop().catch(err =>
@@ -138,6 +147,29 @@ export class RabbitMQLoadBalancer {
             throw new Error('Достигнуто минимальное количество consumer\'ов');
         }
         await this.scaleDown();
+    }
+
+    private async startDLQHandler(): Promise<void> {
+        if (!this.channel || !this.dlqMessageHandler) {
+            this.logger.warn('Channel или DLQMessageHandler недоступны');
+            return;
+        }
+
+        try {
+            const dlqQueueName = process.env.RABBITMQ_QUEUE_DLQ || '';
+
+            this.dlqHandler = new DeadLetterQueueHandler(
+                this.channel,
+                this.messageHandler,
+                this.dlqMessageHandler,
+                dlqQueueName
+            );
+
+            await this.dlqHandler.start();
+            this.logger.info('DLQ Handler запущен');
+        } catch (error) {
+            this.logger.error('Ошибка запуска DLQ Handler', error as Error);
+        }
     }
 
     private async connect(): Promise<void> {
@@ -256,10 +288,22 @@ export class RabbitMQLoadBalancer {
             const currentConsumers = this.consumers.size;
             const now = Date.now();
 
+            let dlqQueueSize = 0;
+            try {
+                const dlqQueueName = process.env.RABBITMQ_QUEUE_DLQ || '';
+                if (dlqQueueName) {
+                    const dlqInfo = await this.channel.checkQueue(dlqQueueName);
+                    dlqQueueSize = dlqInfo.messageCount;
+                }
+            } catch (error) {
+                this.logger.debug('DLQ очередь недоступна или не существует');
+            }
+
+            this.metrics.dlqQueueSize = dlqQueueSize;
             this.metrics.queueSize = queueSize;
             this.updateMetrics();
 
-            this.logger.debug(`Состояние очереди: ${queueSize} сообщений, ${currentConsumers} consumer'ов`);
+            this.logger.debug(`Состояние очереди: ${queueSize} сообщений, ${currentConsumers} consumer'ов, DLQ=${dlqQueueSize}`);
 
             // Проверяем необходимость масштабирования вверх
             if (queueSize >= this.config.scaleUpThreshold &&
@@ -312,5 +356,9 @@ export class RabbitMQLoadBalancer {
         this.metrics.activeConsumers = Array.from(this.consumers.values())
             .filter(consumer => consumer.isActive()).length;
         this.metrics.uptime = Date.now() - this.startTime.getTime();
+        if (this.dlqMessageHandler) {
+            this.metrics.dlqProcessedMessages = this.dlqMessageHandler.getDLQProcessedCount();
+            this.metrics.dlqFailedMessages = this.dlqMessageHandler.getDLQFailedCount();
+        }
     }
 }

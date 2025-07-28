@@ -33,11 +33,13 @@ import {PlatformEnum} from "@/modules/message/interfaces/IMessage";
 import {TelegramAdminService} from "@/modules/admin/TelegramAdminService";
 import {AdapterManager} from "@/modules/adapters/AdapterManager";
 import {AIMessage} from "@langchain/core/messages";
-import {TypingIndicatorManager} from "@/modules/adapters/telegram/TypingIndicatorManager";
 import {WhatsAppMessageHandler} from "@/modules/adapters/whatsapp/WhatsAppMessageHandler";
 import {WhatsAppAdapter} from "@/modules/adapters/whatsapp/WhatsAppAdapter";
 import {AIProviderFactory} from "@/modules/ai/AIProviderFactory";
 import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
+import {UniversalTypingIndicatorManager} from "@/modules/message/UniversalTypingIndicatorManager";
+import {TelegramTypingIndicator} from "@/modules/adapters/telegram/TelegramTypingIndicator";
+import {WhatsAppTypingIndicator} from "@/modules/adapters/whatsapp/WhatsAppTypingIndicator";
 
 dotenv.config();
 
@@ -159,7 +161,7 @@ async function main() {
     });
 
 
-    const aiProcessor = new AIProcessor(controller.getGraphPromise())
+    const aiProcessor = new AIProcessor(controller.getGraphPromise(), memoryManager)
 
     const adapterManager = new AdapterManager()
     adapterManager.registerAdapter(PlatformEnum.TELEGRAM, telegramAdapter)
@@ -188,10 +190,29 @@ async function main() {
 
     adapterManager.registerAdapter(PlatformEnum.WHATSAPP, whatsappAdapter)
 
+
+    // const messageBuffer3 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
+    // const webMessageHandler = new WebMessageHandler(messageBuffer3, messageBuilder)
+    // const webApiAdapter = new WebAPIAdapter(
+    //     envConfigManager.getWebApiPort(),
+    //     envConfigManager.getWebApiToken(),
+    //     webMessageHandler
+    // )
+    //
+    // webApiAdapter.start()
+    //
+    // adapterManager.registerAdapter(PlatformEnum.WEB, webApiAdapter)
+
+
     // todo: длбавить чтоыбы стопалось все
     // errorHandler.setManager(messageManager)
 
-    const typingManager = new TypingIndicatorManager(telegramAdapter.bot)
+    const typingManager = new UniversalTypingIndicatorManager()
+    const telegramTyping = new TelegramTypingIndicator(telegramAdapter.bot)
+    const whatsappTyping = new WhatsAppTypingIndicator(whatsappAdapter.getClient())
+
+    typingManager.registerIndicator(PlatformEnum.TELEGRAM, telegramTyping);
+    typingManager.registerIndicator(PlatformEnum.WHATSAPP, whatsappTyping);
 
     //todo: почистить миграции
     //todo: использовать messageTypeEnum

@@ -38,6 +38,9 @@ export class WhatsAppAdapter implements IInputMessageAdapter {
         this.initializeClient();
     }
 
+    getClient(): Client {
+        return this.client;
+    }
 
     async start(): Promise<void> {
         if (this.isRunning) {

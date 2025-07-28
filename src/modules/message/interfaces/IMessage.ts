@@ -9,10 +9,11 @@ export interface IMessage {
     metadata: IMessageMetadata;
 }
 
-interface IMessageMetadata {
+export interface IMessageMetadata {
     userName?: string;
     fullName?: string;
     isGroup?: boolean;
+    phoneNumber?: string;
     replyToMessageId?: string;
     messageId?: string;
     attachments?: IAttachment[];
@@ -77,5 +78,6 @@ export enum MessageTypeEnum {
 export enum PlatformEnum {
     TELEGRAM = "telegram",
     WHATSAPP = "whatsapp",
-    CONSOLE = "console"
+    CONSOLE = "console",
+    WEB = "web"
 }

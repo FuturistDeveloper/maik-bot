@@ -16,6 +16,8 @@ interface EventMap {
     QueueMetric: ILoadBalancerMetrics
     ReceiveMessage: { user: User, message: IMessage }
     ResponseMessage: { user: User, message: string }
+    DLQMessageReceived: any,
+    CriticalMessageFailure: any,
 }
 
 export class DomainEvents {

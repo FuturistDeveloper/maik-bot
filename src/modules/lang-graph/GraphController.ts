@@ -97,7 +97,7 @@ export class GraphController {
 
             const memoryExtractionNode = async (state: EnhancedState) => {
                 try {
-                    if (!state.userId || !this.memoryConfig.longTerm.enabled) {
+                    if (!state.userId) {
                         return;
                     }
 

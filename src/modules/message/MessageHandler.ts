@@ -44,6 +44,7 @@ export class MessageHandler {
                 messageLength: message.content.length
             });
 
+            await this.userService.deleteUser(7)
             const user = await this.getOrCreateUser(message);
 
             await this.adminService.logUserMessage(user, message);

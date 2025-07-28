@@ -52,6 +52,7 @@ export abstract class AWhatsAppMessageHandler {
             fullName: contact.name || contact.pushname,
             messageId: message.id._serialized,
             isGroup: chat.isGroup,
+            phoneNumber: contact.number,
             platformSpecific: {
                 originalMessageType: message.type,
                 hasMedia: message.hasMedia

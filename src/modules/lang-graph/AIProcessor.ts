@@ -5,15 +5,18 @@ import {CompiledStateGraph} from "@langchain/langgraph";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {AIMessage, HumanMessage} from "@langchain/core/messages";
 import {RunnableConfig} from "@langchain/core/runnables";
-import {IMessage} from "@/modules/message/interfaces/IMessage";
+import {IMessage, IMessageMetadata, PlatformEnum} from "@/modules/message/interfaces/IMessage";
+import {MemoryManager} from "@/modules/memory/MemoryManager";
 
 export class AIProcessor {
     private graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>;
     private logger: Logger;
+    private memoryManager: MemoryManager;
 
-    constructor(graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>) {
+    constructor(graphPromise: Promise<CompiledStateGraph<any, any, any, any, any, any>>, memoryManager: MemoryManager) {
         this.logger = LoggerFactory.create(this.constructor.name);
         this.graphPromise = graphPromise;
+        this.memoryManager = memoryManager
     }
 
     async processMessage(message: IMessage, userId: number): Promise<string> {
@@ -23,8 +26,19 @@ export class AIProcessor {
 
         try {
             const app = await this.graphPromise;
+
+            const context = await this.memoryManager.getContextForPrompt(
+                message.userId,
+                message.platform
+            );
+
+            let metadata = "";
+            if (context.recentMessages.length <= 1) {
+                metadata = "\n" + this.prepareAiMetadataMessage(message.platform, message.metadata)
+            }
+
             const humanMessage = new HumanMessage({
-                content: message.content,
+                content: message.content + metadata,
             });
 
             const config: RunnableConfig = {
@@ -73,6 +87,21 @@ export class AIProcessor {
             });
             throw error;
         }
+    }
+
+    prepareAiMetadataMessage(platform: PlatformEnum, metadata: IMessageMetadata): string {
+        console.log("metadata", metadata)
+        switch (platform) {
+            case PlatformEnum.WHATSAPP: {
+                return `МЕТАИНФОРМАЦИЯ:  Номер пользователя ${metadata.phoneNumber}`
+
+            }
+            case PlatformEnum.TELEGRAM: {
+                return `МЕТАИНФОРМАЦИЯ:  Имя пользователя ${metadata.fullName}`
+
+            }
+        }
+        return ""
     }
 
     createTraceableProcessor(message: IMessage) {

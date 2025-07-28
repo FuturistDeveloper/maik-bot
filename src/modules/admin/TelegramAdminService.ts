@@ -66,6 +66,9 @@ export class TelegramAdminService implements IAdminService {
                 `👥 Всего consumers: ${stats.totalConsumers}\n` +
                 `✅ Активных: ${stats.activeConsumers}\n` +
                 `📥 Очередь: ${stats.queueSize} сообщений\n` +
+                `🚨 DLQ очередь: ${stats.dlqQueueSize || 0} сообщений\n` +
+                `♻️ DLQ восстановлено: ${stats.dlqProcessedMessages || 0}\n` +
+                `❌ DLQ неудачно: ${stats.dlqFailedMessages || 0}\n` +
                 `🕒 Аптайм: ${Math.floor(stats.uptime / 1000)} сек\n` +
                 `🔼 Последнее масштабирование: ${stats.lastScaleAction || '—'}\n` +
                 `⏱️ Время действия: ${stats.lastScaleTime?.toLocaleString('ru-RU') || '—'}\n`;
@@ -260,6 +263,74 @@ export class TelegramAdminService implements IAdminService {
         }
     }
 
+    async sendDLQNotification(notification: any): Promise<void> {
+        try {
+            const text =
+                `🔴 <b>Сообщение попало в DLQ</b>\n\n` +
+                `📧 <b>ID:</b> ${notification.messageId}\n` +
+                `👤 <b>Пользователь:</b> ${notification.userId}\n` +
+                `📱 <b>Платформа:</b> ${notification.platform}\n` +
+                `💬 <b>Содержимое:</b> ${this.escapeHtml(notification.content)}\n` +
+                `⚠️ <b>Причина:</b> ${notification.errorInfo.deathReason || 'Неизвестно'}\n` +
+                `🔄 <b>Попытка:</b> ${notification.errorInfo.deathCount || 1}\n` +
+                `⏰ <b>Время:</b> ${notification.timestamp.toLocaleString('ru-RU')}\n`;
+
+            const options: any = {
+                parse_mode: 'HTML',
+                disable_web_page_preview: true
+            };
+
+            if (this.config.errorTopicId) {
+                options.message_thread_id = this.config.errorTopicId;
+            }
+
+            await this.bot.telegram.sendMessage(
+                this.config.adminGroupChatId,
+                text,
+                options
+            );
+
+            this.logger.info('DLQ уведомление отправлено в админ-группу');
+        } catch (error) {
+            this.logger.error('Ошибка отправки DLQ уведомления:', error as Error);
+        }
+    }
+
+    async sendCriticalFailureAlert(notification: any): Promise<void> {
+        try {
+            const text =
+                `🚨 <b>КРИТИЧЕСКАЯ ОШИБКА</b>\n\n` +
+                `❌ <b>Сообщение не может быть обработано</b>\n\n` +
+                `📧 <b>ID:</b> ${notification.messageId}\n` +
+                `👤 <b>Пользователь:</b> ${notification.userId}\n` +
+                `📱 <b>Платформа:</b> ${notification.platform}\n` +
+                `💬 <b>Содержимое:</b> ${this.escapeHtml(notification.content.substring(0, 200))}\n` +
+                `⚠️ <b>Причина:</b> ${notification.errorInfo.deathReason || 'Неизвестно'}\n` +
+                `🔄 <b>Попыток:</b> ${notification.errorInfo.deathCount || 1}\n` +
+                `⏰ <b>Время:</b> ${notification.timestamp.toLocaleString('ru-RU')}\n\n` +
+                `🔧 <b>Требуется ручное вмешательство!</b>`;
+
+            const options: any = {
+                parse_mode: 'HTML',
+                disable_web_page_preview: true
+            };
+
+            if (this.config.errorTopicId) {
+                options.message_thread_id = this.config.errorTopicId;
+            }
+
+            await this.bot.telegram.sendMessage(
+                this.config.adminGroupChatId,
+                text,
+                options
+            );
+
+            this.logger.error('Критическое уведомление отправлено в админ-группу');
+        } catch (error) {
+            this.logger.error('Ошибка отправки критического уведомления:', error as Error);
+        }
+    }
+
     private createUserInfoView(
         user: User,
         isNew = false,
@@ -342,7 +413,6 @@ export class TelegramAdminService implements IAdminService {
         }
     }
 
-
     private setupBotHandlers(): void {
         this.bot.on('callback_query', async (ctx) => {
             try {
@@ -399,6 +469,14 @@ export class TelegramAdminService implements IAdminService {
             DomainEvents.publish("OperatorReply", {
                 user: user,
                 text: msg.text || ""
+            });
+
+            DomainEvents.subscribe('DLQMessageReceived', (notification) => {
+                this.sendDLQNotification(notification);
+            });
+
+            DomainEvents.subscribe('CriticalMessageFailure', (notification) => {
+                this.sendCriticalFailureAlert(notification);
             });
         });
 
@@ -464,6 +542,8 @@ export class TelegramAdminService implements IAdminService {
         ]];
     }
 
+    // Добавьте эти методы в TelegramAdminService
+
     private escapeHtml(text: string): string {
         return text
             .replace(/&/g, '&amp;')
@@ -472,7 +552,6 @@ export class TelegramAdminService implements IAdminService {
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
     }
-
 
     private formatErrorMessage(errorData: IErrorLogData): string {
         const timeSend = new Date().toLocaleString('ru-RU');
@@ -522,5 +601,4 @@ export class TelegramAdminService implements IAdminService {
 
         return message;
     }
-
 }

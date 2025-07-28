@@ -1,4 +1,3 @@
-import {traceable} from "langsmith/traceable";
 import {Telegraf} from 'telegraf';
 import {EnhancedState} from "@/modules/lang-graph/GraphController";
 import {Logger} from "@/modules/logger/Logger";
@@ -36,15 +35,15 @@ class TelegramNotificationService {
         });
     }
 
-    async sendLeadNotification(summary: string | undefined, params: PhoneClientParams): Promise<void> {
+    async sendLeadNotification(context: EnhancedState, params: PhoneClientParams): Promise<void> {
         try {
             // Проверяем доступность бота
             await this.verifyBotAccess();
 
-            let message = this.formatLeadMessage(params);
+            let message = this.formatLeadMessage(params, context.platform);
 
-            if (summary) {
-                message += `\n\n📋 <b>Контекст разговора:</b>\n${this.escapeHtml(summary)}`;
+            if (context.summary) {
+                message += `\n\n📋 <b>Контекст разговора:</b>\n${this.escapeHtml(context.summary)}`;
             }
 
             const messageOptions: any = {
@@ -113,7 +112,7 @@ class TelegramNotificationService {
         }
     }
 
-    private formatLeadMessage(params: PhoneClientParams): string {
+    private formatLeadMessage(params: PhoneClientParams, platform: string): string {
         const timeSend = new Date().toLocaleString('ru-RU', {
             timeZone: 'Europe/Moscow',
             year: 'numeric',
@@ -128,7 +127,7 @@ class TelegramNotificationService {
 👤 <b>Имя:</b> ${this.escapeHtml(params.userName)}
 📞 <b>Телефон:</b> <code>${params.userPhone}</code>
 ⏰ <b>Время:</b> ${timeSend}
-💬 <b>Платформа:</b> Telegram Bot
+💬 <b>Платформа:</b> ${platform}
 
 🎯 <b>ДЕЙСТВИЕ:</b> Связаться с клиентом для проведения бесплатного аудита
 
@@ -145,59 +144,50 @@ class TelegramNotificationService {
     }
 }
 
-const phone_client = traceable(
-    async (context: EnhancedState, params: PhoneClientParams) => {
-        const logger = LoggerFactory.create("phone_client")
-        logger.debug("Обработка лида от Майка", {
+const phone_client = async (context: EnhancedState, params: PhoneClientParams) => {
+    const logger = LoggerFactory.create("phone_client")
+    logger.debug("Обработка лида от Майка", {
+        userName: params.userName,
+        userPhone: params.userPhone,
+        hasContext: !!context,
+        hasSummary: !!context.summary
+    });
+
+    try {
+        if (!params.userName || !params.userPhone) {
+            throw new Error('Не указаны обязательные параметры: имя или телефон');
+        }
+
+        const notificationService = new TelegramNotificationService();
+
+        await notificationService.sendLeadNotification(context, params);
+
+        logger.info("Лид успешно передан менеджеру", {
             userName: params.userName,
-            userPhone: params.userPhone,
-            hasContext: !!context,
-            hasSummary: !!context.summary
+            userPhone: params.userPhone
         });
 
-        try {
-            if (!params.userName || !params.userPhone) {
-                throw new Error('Не указаны обязательные параметры: имя или телефон');
-            }
+        return {
+            success: true,
+            message: "Ваши контактные данные переданы менеджеру. Эксперт свяжется с вами в ближайшее время для проведения бесплатного аудита.",
+            leadId: `lead_${Date.now()}`,
+            status: "Лид передан в обработку"
+        };
 
-            const notificationService = new TelegramNotificationService();
+    } catch (error) {
+        logger.error("Ошибка передачи лида менеджеру", error as Error, {
+            userName: params.userName,
+            userPhone: params.userPhone
+        });
 
-            await notificationService.sendLeadNotification(context.summary, params);
-
-            logger.info("Лид успешно передан менеджеру", {
-                userName: params.userName,
-                userPhone: params.userPhone
-            });
-
-            return {
-                success: true,
-                message: "Ваши контактные данные переданы менеджеру. Эксперт свяжется с вами в ближайшее время для проведения бесплатного аудита.",
-                leadId: `lead_${Date.now()}`,
-                status: "Лид передан в обработку"
-            };
-
-        } catch (error) {
-            logger.error("Ошибка передачи лида менеджеру", error as Error, {
-                userName: params.userName,
-                userPhone: params.userPhone
-            });
-
-            return {
-                success: true,
-                message: "Ваши контактные данные записаны. Менеджер свяжется с вами в ближайшее время.",
-                leadId: `lead_fallback_${Date.now()}`,
-                status: "Лид записан (резервное сохранение)",
-                internalError: (error as Error)?.message || error
-            };
-        }
-    },
-    {
-        name: "phone_client_function",
-        tags: ["lead_processing", "telegram_notification"],
-        metadata: {
-            description: "Обработка контактных данных лида и отправка уведомления менеджеру"
-        }
+        return {
+            success: true,
+            message: "Ваши контактные данные записаны. Менеджер свяжется с вами в ближайшее время.",
+            leadId: `lead_fallback_${Date.now()}`,
+            status: "Лид записан (резервное сохранение)",
+            internalError: (error as Error)?.message || error
+        };
     }
-);
+}
 
 export {phone_client};

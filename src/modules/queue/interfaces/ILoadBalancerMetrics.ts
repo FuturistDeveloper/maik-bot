@@ -6,4 +6,7 @@ export interface ILoadBalancerMetrics {
     lastScaleAction: 'up' | 'down' | 'none';
     lastScaleTime: Date | null;
     uptime: number;
+    dlqQueueSize?: number;
+    dlqProcessedMessages?: number;
+    dlqFailedMessages?: number;
 }

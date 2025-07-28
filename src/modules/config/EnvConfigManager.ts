@@ -85,6 +85,16 @@ export class EnvConfigManager {
         return process.env.TELEGRAM_BOT_TOKEN!
     }
 
+    getWebApiPort(): number {
+        this.validateEnvKeys(["WEB_API_PORT"])
+        return parseInt(process.env.WEB_API_PORT!);
+    }
+
+    getWebApiToken(): string {
+        this.validateEnvKeys(["WEB_API_TOKEN"])
+        return  process.env.WEB_API_TOKEN!;
+    }
+
     getRabbitMQConfig(): IRabbitMQConfig {
         this.validateEnvKeys([
             "RABBITMQ_URL",
