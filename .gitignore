@@ -3,3 +3,9 @@
 ./dist/*
 /whatsapp-session
 /dist/
+
+# Environment files
+.env
+.env.*
+!.env.example
+.env.backup
