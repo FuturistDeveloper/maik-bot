@@ -179,15 +179,17 @@ export class GraphController {
                     const messages = [...state.messages];
 
                     //todo: вынести как вызов промпта
-                    const enhancedSystemPrompt = this.baseSystemPrompt;
+                    let enhancedSystemPrompt = this.baseSystemPrompt;
 
 
-                    const systemMessages = [new SystemMessage(enhancedSystemPrompt)]
                     if (state.memoryContext) {
-                        systemMessages.push(new SystemMessage(state.memoryContext))
+                        enhancedSystemPrompt += state.memoryContext;
                     }
 
-                    const response = await model.invoke([...systemMessages, ...messages]);
+                    const systemMessage = new SystemMessage(enhancedSystemPrompt)
+
+                    // console.log(2, systemMessage);
+                    const response = await model.invoke([systemMessage, ...messages]);
 
                     const shouldSummarize = this.memoryConfig.summary.enabled &&
                         messages.length >= this.memoryConfig.shortTerm.summaryTrigger;

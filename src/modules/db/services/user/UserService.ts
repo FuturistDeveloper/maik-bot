@@ -58,6 +58,7 @@ export class UserService {
     }
 
     async createUser(userData: CreateUserDto): Promise<User> {
+        console.log("create", userData)
         const user = this.userRepository.create(userData);
         return await this.userRepository.save(user);
     }
@@ -206,6 +207,12 @@ export class UserService {
                     ...baseDto,
                     chatId: message.userId,
                     phoneNumber: message.userId
+                };
+
+            case 'web':
+                return {
+                    ...baseDto,
+                    chatId: message.chatId,
                 };
 
             default:

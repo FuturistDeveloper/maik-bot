@@ -26,6 +26,29 @@ export class AIConfigManager {
         return this.config;
     }
 
+    public async saveConfig(newConfig: any): Promise<void> {
+        try {
+            const ext = path.extname(this.configPath);
+            let configString: string;
+            
+            if (ext === '.yaml' || ext === '.yml') {
+                configString = yaml.dump(newConfig, { indent: 2 });
+            } else {
+                configString = JSON.stringify(newConfig, null, 2);
+            }
+            
+            fs.writeFileSync(this.configPath, configString, 'utf8');
+            
+            // Перезагружаем конфигурацию
+            this.config = this.loadConfig();
+            
+            this.logger.info("Конфигурация успешно сохранена");
+        } catch (error) {
+            this.logger.error("Ошибка сохранения конфигурации", error as Error);
+            throw error;
+        }
+    }
+
     private loadConfig(): IAIConfig {
         try {
             const configFile = fs.readFileSync(this.configPath, 'utf8');

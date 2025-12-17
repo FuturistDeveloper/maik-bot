@@ -8,6 +8,7 @@ import {IAdminService} from "@/modules/admin/IAdminService";
 import {IMessage} from "@/modules/message/interfaces/IMessage";
 import {AdapterManager} from "@/modules/adapters/AdapterManager";
 import {DomainEvents} from "@/modules/events/DomainEvents";
+import {AdminPanelWebhookService} from "@/modules/admin/services/AdminPanelWebhookService";
 
 export class MessageHandler {
     private aiProcessor: AIProcessor;
@@ -15,6 +16,7 @@ export class MessageHandler {
     private userService: UserService;
     private memoryManager: MemoryManager;
     private adapterManager: AdapterManager;
+    private webhookService?: AdminPanelWebhookService;
     private logger: Logger;
 
     constructor(
@@ -22,13 +24,15 @@ export class MessageHandler {
         adminService: IAdminService,
         userService: UserService,
         memoryManager: MemoryManager,
-        adapterManager: AdapterManager
+        adapterManager: AdapterManager,
+        webhookService?: AdminPanelWebhookService
     ) {
         this.aiProcessor = aiProcessor;
         this.adminService = adminService;
         this.userService = userService;
         this.memoryManager = memoryManager;
-        this.adapterManager = adapterManager
+        this.adapterManager = adapterManager;
+        this.webhookService = webhookService;
         this.logger = LoggerFactory.create(this.constructor.name);
     }
 
@@ -44,10 +48,32 @@ export class MessageHandler {
                 messageLength: message.content.length
             });
 
-            await this.userService.deleteUser(7)
             const user = await this.getOrCreateUser(message);
 
-            await this.adminService.logUserMessage(user, message);
+            // Проверяем, не является ли это сообщение эхом сообщения от агента
+            // Если в metadata есть флаг isAgentEcho, пропускаем вебхук
+            const isAgentEcho = message.metadata?.isAgentEcho === true;
+            
+            if (!isAgentEcho) {
+                await this.adminService.logUserMessage(user, message);
+
+                // Отправляем вебхук о сообщении от клиента
+                if (this.webhookService) {
+                    await this.webhookService.sendClientMessage(
+                        user.chatId,
+                        message.content,
+                        message.timeSend || new Date()
+                    ).catch(err => {
+                        this.logger.warn('Ошибка отправки вебхука о сообщении клиента', err);
+                    });
+                }
+            } else {
+                this.logger.debug('Пропущено сообщение-эхо от агента', {
+                    userId: message.userId,
+                    platform: message.platform
+                });
+                return; // Не обрабатываем эхо сообщения от агента
+            }
 
             if (await this.handleOperatorMode(user, message)) {
                 return;
@@ -60,6 +86,18 @@ export class MessageHandler {
             await this.sendResponseToUser(message, aiResponse);
 
             await this.adminService.logAIResponse(user, aiResponse);
+            
+            // Отправляем вебхук о сообщении от бота
+            if (this.webhookService) {
+                await this.webhookService.sendBotMessage(
+                    user.chatId,
+                    aiResponse,
+                    new Date()
+                ).catch(err => {
+                    this.logger.warn('Ошибка отправки вебхука о сообщении бота', err);
+                });
+            }
+            
             DomainEvents.publish("ResponseMessage", {user, message: aiResponse})
             return;
 

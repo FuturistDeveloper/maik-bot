@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist-migrations",
+    "module": "CommonJS",
+    "target": "es2016"
+  },
+  "include": ["src/modules/db/migrations/*.ts"]
+}

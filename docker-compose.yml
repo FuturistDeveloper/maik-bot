@@ -1,10 +1,119 @@
-version: '3.8'
-
 services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ${PROJECT_PREFIX}-app
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Database
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_USER: ${PG_USER}
+      PG_PASSWORD: ${PG_PASSWORD}
+      PG_DB: ${PG_DB}
+      
+      # AI Configuration
+      AI_API_KEY: ${AI_API_KEY}
+      AI_CONFIG_PATH: /app/ai-config.yaml
+      
+      # Telegram
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_ADMIN_BOT_TOKEN: ${TELEGRAM_ADMIN_BOT_TOKEN}
+      TELEGRAM_ADMIN_GROUP_ID: ${TELEGRAM_ADMIN_GROUP_ID}
+      TELEGRAM_QR_TOPIC_ID: ${TELEGRAM_QR_TOPIC_ID}
+      TELEGRAM_ERROR_TOPIC_ID: ${TELEGRAM_ERROR_TOPIC_ID}
+      TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID: ${TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID}
+      TELEGRAM_STATS_TOPIC_ID: ${TELEGRAM_STATS_TOPIC_ID}
+      
+      # Web API
+      WEB_API_PORT: 3000
+      WEB_API_TOKEN: ${WEB_API_TOKEN}
+      
+      # Admin API
+      ADMIN_API_PORT: 3001
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN}
+      
+      # RabbitMQ
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASSWORD:-password}@rabbitmq:5672
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE}
+      RABBITMQ_QUEUE_MESSAGES: ${RABBITMQ_QUEUE_MESSAGES}
+      RABBITMQ_QUEUE_BATCHES: ${RABBITMQ_QUEUE_BATCHES}
+      RABBITMQ_QUEUE_DLQ: ${RABBITMQ_QUEUE_DLQ}
+      RABBITMQ_RETRY_ATTEMPTS: ${RABBITMQ_RETRY_ATTEMPTS}
+      RABBITMQ_RETRY_DELAY: ${RABBITMQ_RETRY_DELAY}
+      
+      # Qdrant
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+      QDRANT_EMBEDDING_MODEL: ${QDRANT_EMBEDDING_MODEL}
+      QDRANT_COLLECTION_NAME: ${QDRANT_COLLECTION_NAME}
+      OPENAI_API_EMBEDDING_KEY: ${OPENAI_API_EMBEDDING_KEY}
+      
+      # Load Balancer
+      SCALE_UP_THRESHOLD: ${SCALE_UP_THRESHOLD}
+      SCALE_DOWN_THRESHOLD: ${SCALE_DOWN_THRESHOLD}
+      MIN_INSTANCES: ${MIN_INSTANCES}
+      MAX_INSTANCES: ${MAX_INSTANCES}
+      CHECK_INTERVAL: ${CHECK_INTERVAL}
+      SCALE_UP_DELAY: ${SCALE_UP_DELAY}
+      SCALE_DOWN_DELAY: ${SCALE_DOWN_DELAY}
+      ENABLE_METRICS: ${ENABLE_METRICS}
+      
+      # Message Buffer
+      MESSAGE_BUFFER_ENABLED: ${MESSAGE_BUFFER_ENABLED}
+      MESSAGE_BUFFER_TIMEOUT: ${MESSAGE_BUFFER_TIMEOUT}
+      
+      # Model Prompt
+      MODEL_PROMPT: ${MODEL_PROMPT}
+      
+      # Environment
+      NODE_ENV: production
+      
+
+      ENABLE_TELEGRAM_ADAPTER: "true"
+      ENABLE_TELEGRAM_ADMIN: "false"
+      ENABLE_WHATSAPP_ADAPTER: "false"
+      
+      # Puppeteer
+      PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
+      PUPPETEER_EXECUTABLE_PATH: "/usr/bin/chromium-browser"
+    ports:
+      - "3002:3000"
+      - "3003:3001"
+    volumes:
+      - whatsapp_session:/app/whatsapp-session
+    networks:
+      - app-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3001/admin/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) })"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
   postgres:
     image: postgres:15-alpine
     container_name: ${PROJECT_PREFIX}-postgres
     restart: unless-stopped
+    env_file:
+      - .env
     environment:
       POSTGRES_DB: ${PG_DB}
       POSTGRES_USER: ${PG_USER}
@@ -25,6 +134,8 @@ services:
     image: qdrant/qdrant:latest
     container_name: ${PROJECT_PREFIX}-qdrant
     restart: unless-stopped
+    env_file:
+      - .env
     ports:
       - "127.0.0.1:${QDRANT_PORT:-6333}:6333"
     volumes:
@@ -34,43 +145,37 @@ services:
     environment:
       - QDRANT__SERVICE__HTTP_PORT=6333
       - QDRANT__SERVICE__GRPC_PORT=6334
-    healthcheck:
-      test: [ "CMD", "curl", "-f", "http://localhost:6333/health" ]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+    # healthcheck:
+    #   test: [ "CMD", "curl", "-f", "http://localhost:6333/collections" ]
+    #   interval: 30s
+    #   timeout: 10s
+    #   retries: 3
 
   rabbitmq:
     image: rabbitmq:3.12-management
     container_name: ${PROJECT_PREFIX}-rabbitmq
     hostname: ${PROJECT_PREFIX}-rabbitmq
     restart: unless-stopped
-
+    env_file:
+      - .env
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-admin}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-password}
       RABBITMQ_DEFAULT_VHOST: /
-
     ports:
       - "127.0.0.1:${RABBITMQ_AMQP_PORT:-5672}:5672"
       - "127.0.0.1:${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
-
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq/mnesia
-      - rabbitmq_logs:/var/log/rabbitmq
       - ./rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
-      - ./rabbitmq/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
-
     networks:
       - app-network
-
     healthcheck:
       test: [ "CMD", "rabbitmq-diagnostics", "ping" ]
       interval: 30s
       timeout: 10s
       retries: 5
       start_period: 30s
-
     deploy:
       resources:
         limits:
@@ -90,9 +195,9 @@ volumes:
   rabbitmq_data:
     driver: local
     name: ${PROJECT_PREFIX}_rabbitmq_data
-  rabbitmq_logs:
+  whatsapp_session:
     driver: local
-    name: ${PROJECT_PREFIX}_rabbitmq_logs
+    name: ${PROJECT_PREFIX}_whatsapp_session
 
 networks:
   app-network:

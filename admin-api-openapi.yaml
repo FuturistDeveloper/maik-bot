@@ -1,0 +1,503 @@
+openapi: 3.0.3
+info:
+  title: Futurist AI Bot Admin API
+  description: API для доступа к базе данных бота и управления системой
+  version: 1.0.0
+  contact:
+    name: Futurist AI Team
+    email: support@futurist.ai
+
+servers:
+  - url: http://localhost:3001
+    description: Development server
+  - url: https://your-bot-host.com
+    description: Production server
+
+security:
+  - AdminToken: []
+
+paths:
+  /admin/health:
+    get:
+      summary: Health Check
+      description: Проверка состояния системы
+      tags:
+        - System
+      responses:
+        '200':
+          description: Состояние системы
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotHealth'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /admin/users:
+    get:
+      summary: Получение списка пользователей
+      description: Получение списка пользователей с поддержкой пагинации и поиска
+      tags:
+        - Users
+      parameters:
+        - name: limit
+          in: query
+          description: Количество записей
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          description: Смещение для пагинации
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: query
+          in: query
+          description: Поиск по имени, фамилии, username
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список пользователей
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/BotListResponse'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/BotUser'
+        '401':
+          description: Неавторизованный доступ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /admin/dialogs:
+    get:
+      summary: Получение списка диалогов
+      description: Получение списка диалогов с поддержкой пагинации
+      tags:
+        - Dialogs
+      parameters:
+        - name: limit
+          in: query
+          description: Количество записей
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          description: Смещение для пагинации
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: userId
+          in: query
+          description: Фильтр по ID пользователя
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список диалогов
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/BotListResponse'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/BotDialog'
+        '401':
+          description: Неавторизованный доступ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /admin/dialogs/{dialogId}:
+    get:
+      summary: Получение информации о диалоге
+      description: Получение детальной информации о конкретном диалоге
+      tags:
+        - Dialogs
+      parameters:
+        - name: dialogId
+          in: path
+          required: true
+          description: ID диалога
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Информация о диалоге
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotDialog'
+        '401':
+          description: Неавторизованный доступ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: Диалог не найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /admin/dialogs/{dialogId}/messages:
+    get:
+      summary: Получение сообщений диалога
+      description: Получение сообщений конкретного диалога с поддержкой пагинации
+      tags:
+        - Messages
+      parameters:
+        - name: dialogId
+          in: path
+          required: true
+          description: ID диалога
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: Количество записей
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: beforeId
+          in: query
+          description: Получить сообщения до указанного ID
+          schema:
+            type: string
+        - name: afterId
+          in: query
+          description: Получить сообщения после указанного ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Список сообщений
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/BotListResponse'
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/BotMessage'
+        '401':
+          description: Неавторизованный доступ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /admin/config:
+    get:
+      summary: Получение конфигурации бота
+      description: Получение текущей конфигурации бота
+      tags:
+        - Configuration
+      responses:
+        '200':
+          description: Конфигурация бота
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotConfig'
+        '401':
+          description: Неавторизованный доступ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+    put:
+      summary: Обновление конфигурации бота
+      description: Обновление конфигурации бота
+      tags:
+        - Configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BotConfig'
+      responses:
+        '200':
+          description: Обновленная конфигурация
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BotConfig'
+        '401':
+          description: Неавторизованный доступ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+  /admin/restart:
+    post:
+      summary: Рестарт бота
+      description: Запрос на перезапуск бота
+      tags:
+        - System
+      responses:
+        '200':
+          description: Статус рестарта
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RestartResponse'
+        '401':
+          description: Неавторизованный доступ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '500':
+          description: Ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+
+components:
+  securitySchemes:
+    AdminToken:
+      type: apiKey
+      in: header
+      name: x-bot-admin-token
+      description: Токен для доступа к админскому API
+
+  schemas:
+    BotHealth:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded, down]
+          description: Статус системы
+        version:
+          type: string
+          description: Версия приложения
+        uptimeSec:
+          type: integer
+          description: Время работы в секундах
+
+    BotUser:
+      type: object
+      required:
+        - id
+        - platform
+      properties:
+        id:
+          type: string
+          description: Уникальный идентификатор пользователя
+        platform:
+          type: string
+          enum: [telegram, whatsapp, web]
+          description: Платформа пользователя
+        displayName:
+          type: string
+          description: Отображаемое имя
+        username:
+          type: string
+          description: Имя пользователя
+        phone:
+          type: string
+          description: Номер телефона
+        chatId:
+          type: string
+          description: ID чата
+        metadata:
+          type: object
+          description: Дополнительные метаданные
+        createdAt:
+          type: string
+          format: date-time
+          description: Дата создания
+
+    BotDialog:
+      type: object
+      required:
+        - id
+        - userId
+      properties:
+        id:
+          type: string
+          description: Уникальный идентификатор диалога
+        userId:
+          type: string
+          description: ID пользователя
+        lastMessageAt:
+          type: string
+          format: date-time
+          description: Время последнего сообщения
+        title:
+          type: string
+          description: Заголовок диалога
+        metadata:
+          type: object
+          description: Дополнительные метаданные
+
+    BotMessage:
+      type: object
+      required:
+        - id
+        - dialogId
+        - userId
+        - role
+        - content
+        - timestamp
+      properties:
+        id:
+          type: string
+          description: Уникальный идентификатор сообщения
+        dialogId:
+          type: string
+          description: ID диалога
+        userId:
+          type: string
+          description: ID пользователя
+        role:
+          type: string
+          enum: [human, ai, system]
+          description: Роль отправителя
+        content:
+          type: string
+          description: Содержимое сообщения
+        timestamp:
+          type: string
+          format: date-time
+          description: Время сообщения
+        metadata:
+          type: object
+          description: Дополнительные метаданные
+
+    BotListResponse:
+      type: object
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          description: Список элементов
+        total:
+          type: integer
+          description: Общее количество элементов
+
+    BotConfig:
+      type: object
+      description: Конфигурация бота (произвольный JSON)
+
+    RestartResponse:
+      type: object
+      required:
+        - status
+        - message
+      properties:
+        status:
+          type: string
+          enum: [ok, restarting, unsupported, error]
+          description: Статус рестарта
+        message:
+          type: string
+          description: Сообщение о статусе
+
+    ApiError:
+      type: object
+      required:
+        - statusCode
+        - message
+      properties:
+        statusCode:
+          type: integer
+          description: HTTP код ошибки
+        message:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+          description: Сообщение об ошибке
+        error:
+          type: string
+          description: Дополнительная информация об ошибке
+
+tags:
+  - name: System
+    description: Системные операции
+  - name: Users
+    description: Управление пользователями
+  - name: Dialogs
+    description: Управление диалогами
+  - name: Messages
+    description: Управление сообщениями
+  - name: Configuration
+    description: Управление конфигурацией

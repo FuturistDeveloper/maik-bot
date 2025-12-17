@@ -1,0 +1,139 @@
+{
+  "package.json": {
+    "scripts": {
+      "vectorize": "ts-node scripts/universal-vectorizer.ts"
+    }
+  },
+
+  "usage_examples": {
+    "load_cases": "npm run vectorize load cases ./Демки_футурист_1.docx",
+    "load_products": "npm run vectorize load products ./Демки_футурист_4.docx",
+    "load_dialogs": "npm run vectorize load dialogs ./Демки_футурист_2.docx",
+    "load_rules": "npm run vectorize load rules ./Демки_футурист_3.docx",
+    "custom_db": "npm run vectorize custom my_custom_db ./some_document.txt",
+    "clear_specific": "npm run vectorize clear cases_db",
+    "stats_all": "npm run vectorize stats",
+    "stats_specific": "npm run vectorize stats cases_db"
+  },
+
+  "preset_configurations": {
+    "cases": {
+      "database": "cases_db",
+      "description": "Специальный парсер для кейсов с извлечением проблем, решений, результатов",
+      "chunk_types": ["case_overview", "problem_solution", "results"],
+      "ideal_for": "Файлы с детальными кейсами клиентов"
+    },
+    "products": {
+      "database": "products_db",
+      "description": "Парсинг по разделам продуктов и их возможностей",
+      "chunk_types": ["section"],
+      "ideal_for": "Описания продуктов, их функций и интеграций"
+    },
+    "dialogs": {
+      "database": "dialogs_db",
+      "description": "Специальный парсер для диалогов и примеров общения",
+      "chunk_types": ["dialog_example", "dialog_rules"],
+      "ideal_for": "Примеры диалогов, скрипты продаж, возражения"
+    },
+    "rules": {
+      "database": "rules_db",
+      "description": "Парсинг правил, ограничений и инструкций",
+      "chunk_types": ["section"],
+      "ideal_for": "Правила общения, ограничения, детальные инструкции"
+    }
+  },
+
+  "auto_detection": {
+    "sections": "Если есть заголовки с # или **Заголовок:**",
+    "paragraphs": "Если есть абзацы разделенные пустыми строками",
+    "sentences": "Если длинный текст без структуры",
+    "whole": "Если короткий документ"
+  },
+
+  "metadata_examples": {
+    "cases_db": {
+      "database": "cases_db",
+      "case_number": 1,
+      "case_title": "АВТОМАТИЗАЦИЯ ПОДДЕРЖКИ",
+      "content_type": "case_overview",
+      "chunk_index": 1
+    },
+    "products_db": {
+      "database": "products_db",
+      "section_title": "ИИ-АССИСТЕНТ ПОДДЕРЖКИ КЛИЕНТОВ",
+      "section_index": 1,
+      "content_type": "section",
+      "chunk_index": 1
+    },
+    "dialogs_db": {
+      "database": "dialogs_db",
+      "dialog_index": 1,
+      "content_type": "dialog_example",
+      "chunk_index": 1
+    },
+    "rules_db": {
+      "database": "rules_db",
+      "section_title": "ДЕТАЛЬНЫЕ ЗАПРЕТЫ И ОГРАНИЧЕНИЯ",
+      "section_index": 1,
+      "content_type": "section",
+      "chunk_index": 1
+    }
+  },
+
+  "search_examples": [
+    {
+      "database": "cases_db",
+      "query": "салон красоты автоматизация",
+      "expected": "Найдет кейс про автоматизацию салонов красоты"
+    },
+    {
+      "database": "products_db",
+      "query": "ИИ ассистент поддержка клиентов",
+      "expected": "Найдет описание продукта поддержки клиентов"
+    },
+    {
+      "database": "dialogs_db",
+      "query": "возражение дорого",
+      "expected": "Найдет примеры работы с возражением о цене"
+    },
+    {
+      "database": "rules_db",
+      "query": "запреты ссылки",
+      "expected": "Найдет правила о запрете ссылок"
+    }
+  ],
+
+  "workflow_example": {
+    "step1": "Сохранить скрипт как scripts/universal-vectorizer.ts",
+    "step2": "Добавить npm скрипт в package.json",
+    "step3": "Загрузить все 4 файла:",
+    "commands": [
+      "npm run vectorize load cases ./Демки_футурист_1.docx",
+      "npm run vectorize load products ./Демки_футурист_4.docx",
+      "npm run vectorize load dialogs ./Демки_футурист_2.docx",
+      "npm run vectorize load rules ./Демки_футурист_3.docx"
+    ],
+    "step4": "Проверить результат: npm run vectorize stats",
+    "step5": "Тестировать поиск в GraphController"
+  },
+
+  "directory_structure": {
+    "scripts/": {
+      "universal-vectorizer.ts": "основной скрипт"
+    },
+    "documents/": {
+      "Демки_футурист_1.docx": "кейсы → cases_db",
+      "Демки_футурист_2.docx": "диалоги → dialogs_db",
+      "Демки_футурист_3.docx": "правила → rules_db",
+      "Демки_футурист_4.docx": "продукты → products_db"
+    }
+  },
+
+  "features": {
+    "auto_detection": "Автоматически определяет как лучше парсить документ",
+    "custom_parsers": "Специальные парсеры для кейсов и диалогов",
+    "flexible_chunking": "Разные размеры чанков для разных типов контента",
+    "rich_metadata": "Детальные метаданные для точного поиска",
+    "easy_management": "Простые команды для загрузки, очистки, статистики"
+  }
+}

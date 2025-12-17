@@ -49,10 +49,12 @@ export class UniversalTypingIndicatorManager {
     private subscribeEvents(): void {
         // Запускаем индикатор при получении сообщения
         DomainEvents.subscribe('ReceiveMessage', ({user}) => {
+            // @ts-ignore
             this.start(user.chatId, user.platform);
         });
 
         DomainEvents.subscribe('ResponseMessage', ({user}) => {
+            // @ts-ignore
             this.stop(user.chatId, user.platform);
         });
     }

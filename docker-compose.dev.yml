@@ -1,0 +1,103 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: builder  # Используем builder stage для разработки
+    container_name: ${PROJECT_PREFIX}-app-dev
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Database
+      PG_HOST: postgres
+      PG_PORT: 5432
+      PG_USER: ${PG_USER}
+      PG_PASSWORD: ${PG_PASSWORD}
+      PG_DB: ${PG_DB}
+      
+      # AI Configuration
+      AI_API_KEY: ${AI_API_KEY}
+      AI_CONFIG_PATH: /app/ai-config.yaml
+      
+      # Telegram
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_ADMIN_BOT_TOKEN: ${TELEGRAM_ADMIN_BOT_TOKEN}
+      TELEGRAM_ADMIN_GROUP_ID: ${TELEGRAM_ADMIN_GROUP_ID}
+      TELEGRAM_QR_TOPIC_ID: ${TELEGRAM_QR_TOPIC_ID}
+      TELEGRAM_ERROR_TOPIC_ID: ${TELEGRAM_ERROR_TOPIC_ID}
+      TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID: ${TELEGRAM_OPERATOR_NOTIFICATION_HELP_USER_TOPIC_ID}
+      TELEGRAM_STATS_TOPIC_ID: ${TELEGRAM_STATS_TOPIC_ID}
+      
+      # Web API
+      WEB_API_PORT: 3000
+      WEB_API_TOKEN: ${WEB_API_TOKEN}
+      
+      # Admin API
+      ADMIN_API_PORT: 3001
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN}
+      
+      # RabbitMQ
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-admin}:${RABBITMQ_PASSWORD:-password}@rabbitmq:5672
+      RABBITMQ_EXCHANGE: ${RABBITMQ_EXCHANGE}
+      RABBITMQ_QUEUE_MESSAGES: ${RABBITMQ_QUEUE_MESSAGES}
+      RABBITMQ_QUEUE_BATCHES: ${RABBITMQ_QUEUE_BATCHES}
+      RABBITMQ_QUEUE_DLQ: ${RABBITMQ_QUEUE_DLQ}
+      RABBITMQ_RETRY_ATTEMPTS: ${RABBITMQ_RETRY_ATTEMPTS}
+      RABBITMQ_RETRY_DELAY: ${RABBITMQ_RETRY_DELAY}
+      
+      # Qdrant
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_API_KEY: ${QDRANT_API_KEY}
+      QDRANT_EMBEDDING_MODEL: ${QDRANT_EMBEDDING_MODEL}
+      QDRANT_COLLECTION_NAME: ${QDRANT_COLLECTION_NAME}
+      OPENAI_API_EMBEDDING_KEY: ${OPENAI_API_EMBEDDING_KEY}
+      
+      # Load Balancer
+      SCALE_UP_THRESHOLD: ${SCALE_UP_THRESHOLD}
+      SCALE_DOWN_THRESHOLD: ${SCALE_DOWN_THRESHOLD}
+      MIN_INSTANCES: ${MIN_INSTANCES}
+      MAX_INSTANCES: ${MAX_INSTANCES}
+      CHECK_INTERVAL: ${CHECK_INTERVAL}
+      SCALE_UP_DELAY: ${SCALE_UP_DELAY}
+      SCALE_DOWN_DELAY: ${SCALE_DOWN_DELAY}
+      ENABLE_METRICS: ${ENABLE_METRICS}
+      
+      # Message Buffer
+      MESSAGE_BUFFER_ENABLED: ${MESSAGE_BUFFER_ENABLED}
+      MESSAGE_BUFFER_TIMEOUT: ${MESSAGE_BUFFER_TIMEOUT}
+      
+      # Model Prompt
+      MODEL_PROMPT: ${MODEL_PROMPT}
+      
+      # Environment
+      NODE_ENV: development
+      
+      # Puppeteer
+      PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
+      PUPPETEER_EXECUTABLE_PATH: "/usr/bin/chromium-browser"
+    ports:
+      - "${WEB_API_PORT:-3000}:3000"
+      - "${ADMIN_API_PORT:-3001}:3001"
+    volumes:
+      - whatsapp_session:/app/whatsapp-session
+      - ./src:/app/src:ro  # Монтируем исходный код для hot reload
+      - ./ai-config.yaml:/app/ai-config.yaml:ro
+    networks:
+      - app-network
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    command: ["npm", "run", "dev"]  # Запускаем в режиме разработки
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'

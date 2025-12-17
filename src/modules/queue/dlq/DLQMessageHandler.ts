@@ -75,7 +75,9 @@ export class DLQMessageHandler implements IDLQMessageHandler {
     }
 
     private async handlePermanentFailure(message: IMessage, errorInfo: any): Promise<void> {
+
         this.logger.error(`Окончательная неудача обработки сообщения ${message.id}`, {
+            // @ts-ignore
             messageId: message.id,
             userId: message.userId,
             platform: message.platform,

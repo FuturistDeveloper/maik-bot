@@ -95,6 +95,15 @@ export class EnvConfigManager {
         return  process.env.WEB_API_TOKEN!;
     }
 
+    getAdminApiPort(): number {
+        return parseInt(process.env.ADMIN_API_PORT || '3001');
+    }
+
+    getAdminApiToken(): string {
+        this.validateEnvKeys(["ADMIN_API_TOKEN"])
+        return process.env.ADMIN_API_TOKEN!;
+    }
+
     getRabbitMQConfig(): IRabbitMQConfig {
         this.validateEnvKeys([
             "RABBITMQ_URL",
@@ -121,9 +130,10 @@ export class EnvConfigManager {
             "AI_API_KEY",
             "QDRANT_URL",
             "QDRANT_API_KEY",
+            "OPENAI_API_EMBEDDING_KEY",
         ])
         return {
-            openaiApiKey: process.env.AI_API_KEY!,
+            openaiApiKey: process.env.OPENAI_API_EMBEDDING_KEY!,
             qdrantUrl: process.env.QDRANT_URL!,
             qdrantApiKey: process.env.QDRANT_API_KEY!,
             embeddingModel: process.env.QDRANT_EMBEDDING_MODEL || DEFAULT_EMBEDDING_MODEL,
@@ -134,6 +144,23 @@ export class EnvConfigManager {
 
     getAiConfigPath(): string {
         return process.env.AI_CONFIG_PATH || DEFAULT_AI_PATH
+    }
+
+    getAdminPanelWebhookConfig(): { baseUrl: string; projectId: string; botToken: string } | null {
+        const baseUrl = process.env.ADMIN_PANEL_BASE_URL;
+        const projectId = process.env.ADMIN_PANEL_PROJECT_ID;
+        const botToken = process.env.ADMIN_PANEL_BOT_TOKEN;
+
+        if (!baseUrl || !projectId || !botToken) {
+            this.logger.warn('Конфигурация вебхуков админ-панели не установлена. Вебхуки будут отключены.');
+            return null;
+        }
+
+        return {
+            baseUrl,
+            projectId,
+            botToken
+        };
     }
 
     validateEnvKeys(keys: string[]): void {

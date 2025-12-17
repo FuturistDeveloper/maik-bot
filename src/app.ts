@@ -11,12 +11,10 @@ import {SummaryService} from "@/modules/db/services/summary/SummaryService";
 import {ConversationService} from "@/modules/db/services/conversation/ConversationService";
 import {ShortTermMemory} from "@/modules/memory/short/ShortTermMemory";
 import {TelegramAdapter} from "@/modules/adapters/telegram/TelegramAdapter";
-import {phone_client} from "@/examples/functions/phoneClient";
 import {ErrorHandler} from "@/modules/logger/ErrorHandler";
 import {UserService} from "@/modules/db/services/user/UserService";
 import {LoggerFactory} from "@/modules/logger/LoggerFactory";
 import {DomainEvents} from "@/modules/events/DomainEvents";
-import {connectOperator} from "@/examples/functions/connectOperator";
 import {RabbitMQService} from "@/modules/queue/RabbitMQService";
 import {TelegramMessageHandler} from "@/modules/adapters/telegram/TelegramMessageHandler";
 import {MessageBuilder} from "@/modules/message/MessageBuilder";
@@ -40,8 +38,61 @@ import {EnvConfigManager} from "@/modules/config/EnvConfigManager";
 import {UniversalTypingIndicatorManager} from "@/modules/message/UniversalTypingIndicatorManager";
 import {TelegramTypingIndicator} from "@/modules/adapters/telegram/TelegramTypingIndicator";
 import {WhatsAppTypingIndicator} from "@/modules/adapters/whatsapp/WhatsAppTypingIndicator";
+import {WebAPIAdapter} from "@/modules/adapters/webApiAdapter/WebAPIAdapter";
+import {WebMessageHandler} from "@/modules/adapters/webApiAdapter/WebMessageHandler";
+import {AdminApiAdapter} from "@/modules/admin/AdminApiAdapter";
+import {AdminPanelWebhookService} from "@/modules/admin/services/AdminPanelWebhookService";
+import {search_knowledge_base} from "@/modules/knowelage/searchKnowledgeBase";
+import {log_unmet_need, send_application} from "@/examples/functions/send_application";
 
 dotenv.config();
+
+// Заглушка для случая, когда Telegram отключен
+class NullAdminService implements IAdminService {
+    async start(): Promise<void> {
+        // Ничего не делаем
+    }
+    
+    async stop(): Promise<void> {
+        // Ничего не делаем
+    }
+    
+    async sendQRCode(qrCodeText: string, platform: string): Promise<void> {
+        // Ничего не делаем
+    }
+    
+    createTopicName(user: any): string {
+        return `User ${user.id}`;
+    }
+    
+    async createUserTopic(user: any): Promise<number> {
+        return 0;
+    }
+    
+    async checkTopicExists(topicId: number): Promise<boolean> {
+        return false;
+    }
+    
+    async sendWelcomeMessage(user: any): Promise<number> {
+        return 0;
+    }
+    
+    async logUserMessage(user: any, message: any): Promise<void> {
+        // Ничего не делаем
+    }
+    
+    async logAIResponse(user: any, response: any): Promise<void> {
+        // Ничего не делаем
+    }
+    
+    async sendMessageToTopic(topicId: number, messageText: string, errorContext: string): Promise<void> {
+        // Ничего не делаем
+    }
+    
+    async logError(errorData: any): Promise<void> {
+        // Ничего не делаем
+    }
+}
 
 function regHandlers(adminService: IAdminService) {
     DomainEvents.subscribe("QRCodeGenerated", qr =>
@@ -64,18 +115,21 @@ async function main() {
 
     const envConfigManager = new EnvConfigManager()
 
-    console.log('envConfigManager:', envConfigManager);
-    console.log('typeof envConfigManager:', typeof envConfigManager);
-    console.log('envConfigManager.constructor.name:', envConfigManager.constructor.name);
-    console.log('Available methods:', Object.getOwnPropertyNames(Object.getPrototypeOf(envConfigManager)));
-    console.log('Has getAiToken:', typeof envConfigManager.getAiToken);
+    // console.log('envConfigManager:', envConfigManager);
+    // console.log('typeof envConfigManager:', typeof envConfigManager);
+    // console.log('envConfigManager.constructor.name:', envConfigManager.constructor.name);
+    // console.log('Available methods:', Object.getOwnPropertyNames(Object.getPrototypeOf(envConfigManager)));
+    // console.log('Has getAiToken:', typeof envConfigManager.getAiToken);
 
     const userService = new UserService();
 
     //todo: сделать управление админ сервсом в другом месте
-    const telegramAdmin = new TelegramAdminService(envConfigManager.getTelegramAdminConfig(), userService);
-
-    LoggerFactory.setAdminService(telegramAdmin)
+    let telegramAdmin: TelegramAdminService | null = null;
+    
+    if (process.env.ENABLE_TELEGRAM_ADMIN !== 'false') {
+        telegramAdmin = new TelegramAdminService(envConfigManager.getTelegramAdminConfig(), userService);
+        LoggerFactory.setAdminService(telegramAdmin);
+    }
 
     const rabbitMq = new RabbitMQService(envConfigManager.getRabbitMQConfig())
     await rabbitMq.connect()
@@ -87,25 +141,38 @@ async function main() {
 
 
     const messageBuilder = new MessageBuilder()
-    const telegramMessageHandler = new TelegramMessageHandler(messageBuffer, messageBuilder)
+    
+    // Conditionally start Telegram adapter
+    let telegramAdapter: TelegramAdapter | null = null
+    let telegramMessageHandler: TelegramMessageHandler | null = null
+    
+    if (process.env.ENABLE_TELEGRAM_ADAPTER !== 'false') {
+        telegramMessageHandler = new TelegramMessageHandler(messageBuffer, messageBuilder)
+        telegramAdapter = new TelegramAdapter(envConfigManager.getTelegramBotToken())
+        
+        telegramAdapter.start()
+        telegramMessageHandler.setBot(telegramAdapter.bot)
+        telegramMessageHandler.setupHandlers()
+        
+        //todo: подумать как можно избаватьбся от event-driven
+        if (telegramAdmin) {
+            DomainEvents.subscribe("QRCodeGenerated", qr =>
+                telegramAdmin!.sendQRCode(qr, PlatformEnum.WHATSAPP)
+            );
+        }
+    }
 
-    const telegramAdapter = new TelegramAdapter(envConfigManager.getTelegramBotToken())
-
-    telegramAdapter.start()
-    telegramMessageHandler.setBot(telegramAdapter.bot)
-    telegramMessageHandler.setupHandlers()
-
-
-    //todo: подумать как можно избаватьбся от event-driven
-    DomainEvents.subscribe("QRCodeGenerated", qr =>
-        telegramAdmin.sendQRCode(qr, PlatformEnum.WHATSAPP)
-    );
-
-    const messageBuffer2 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
-    const whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder, messageBuffer2)
-    const whatsappAdapter = new WhatsAppAdapter(envConfigManager.getWhatsAppAdapterConfig(), whatsappMessageHandler)
-
-    whatsappAdapter.start()
+    // Conditionally start WhatsApp adapter
+    let whatsappAdapter: WhatsAppAdapter | null = null
+    let whatsappMessageHandler: WhatsAppMessageHandler | null = null
+    
+    if (process.env.ENABLE_WHATSAPP_ADAPTER !== 'false') {
+        const messageBuffer2 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
+        whatsappMessageHandler = new WhatsAppMessageHandler(messageBuilder, messageBuffer2)
+        whatsappAdapter = new WhatsAppAdapter(envConfigManager.getWhatsAppAdapterConfig(), whatsappMessageHandler)
+        
+        whatsappAdapter.start()
+    }
 
 
     // PART 2
@@ -129,8 +196,9 @@ async function main() {
 
     const toolsManager = new ToolsManager(aiConfig);
     toolsManager.registerFunctionHandlers({
-        phone_client,
-        connectOperator
+        send_application,
+        log_unmet_need,
+        search_knowledge_base,
     });
 
     const conversationService = new ConversationService();
@@ -164,7 +232,9 @@ async function main() {
     const aiProcessor = new AIProcessor(controller.getGraphPromise(), memoryManager)
 
     const adapterManager = new AdapterManager()
-    adapterManager.registerAdapter(PlatformEnum.TELEGRAM, telegramAdapter)
+    if (telegramAdapter) {
+        adapterManager.registerAdapter(PlatformEnum.TELEGRAM, telegramAdapter)
+    }
 
     //todo: подумать как можно избаватьбся от event-driven
     DomainEvents.subscribe("OperatorReply", ({user, text}) => {
@@ -178,41 +248,67 @@ async function main() {
     );
 
     DomainEvents.subscribe("QueueMetric", (data) => {
-        telegramAdmin.sendStatistics(data)
+        if (telegramAdmin) {
+            telegramAdmin.sendStatistics(data);
+        }
     });
 
-    const messageHandler = new MessageHandler(aiProcessor, telegramAdmin, userService, memoryManager, adapterManager)
+    // Создаем сервис для отправки вебхуков в админ-панель
+    const webhookConfig = envConfigManager.getAdminPanelWebhookConfig();
+    const webhookService = webhookConfig 
+        ? new AdminPanelWebhookService(webhookConfig.baseUrl, webhookConfig.projectId, webhookConfig.botToken)
+        : undefined;
+
+    const messageHandler = new MessageHandler(aiProcessor, telegramAdmin || new NullAdminService(), userService, memoryManager, adapterManager, webhookService)
 
     const loadBalancer = new RabbitMQLoadBalancer(messageHandler, envConfigManager.getLoadBalancerConfig())
 
     await loadBalancer.start()
 
+    // Register WhatsApp adapter if enabled
+    if (whatsappAdapter) {
+        adapterManager.registerAdapter(PlatformEnum.WHATSAPP, whatsappAdapter)
+    }
 
-    adapterManager.registerAdapter(PlatformEnum.WHATSAPP, whatsappAdapter)
+    // Создаем WebMessageHandler ПОСЛЕ MessageHandler, чтобы он мог подписаться на события
+    const messageBuffer3 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
+    const webMessageHandler = new WebMessageHandler(messageBuffer3, messageBuilder)
+    const webApiAdapter = new WebAPIAdapter(
+        envConfigManager.getWebApiPort(),
+        envConfigManager.getWebApiToken(),
+        webMessageHandler
+    )
 
+    webApiAdapter.start()
 
-    // const messageBuffer3 = new MessageBuffer(envConfigManager.getMessageBufferConfig(), messageProcessor)
-    // const webMessageHandler = new WebMessageHandler(messageBuffer3, messageBuilder)
-    // const webApiAdapter = new WebAPIAdapter(
-    //     envConfigManager.getWebApiPort(),
-    //     envConfigManager.getWebApiToken(),
-    //     webMessageHandler
-    // )
-    //
-    // webApiAdapter.start()
-    //
-    // adapterManager.registerAdapter(PlatformEnum.WEB, webApiAdapter)
+    adapterManager.registerAdapter(PlatformEnum.WEB, webApiAdapter)
 
+    // Запускаем админское API
+    const adminApiAdapter = new AdminApiAdapter(
+        envConfigManager.getAdminApiPort(),
+        envConfigManager.getAdminApiToken(),
+        envConfigManager.getAiConfigPath(),
+        adapterManager,
+        userService,
+        memoryManager,
+        webhookService
+    )
+    await adminApiAdapter.start()
 
     // todo: длбавить чтоыбы стопалось все
     // errorHandler.setManager(messageManager)
 
     const typingManager = new UniversalTypingIndicatorManager()
-    const telegramTyping = new TelegramTypingIndicator(telegramAdapter.bot)
-    const whatsappTyping = new WhatsAppTypingIndicator(whatsappAdapter.getClient())
-
-    typingManager.registerIndicator(PlatformEnum.TELEGRAM, telegramTyping);
-    typingManager.registerIndicator(PlatformEnum.WHATSAPP, whatsappTyping);
+    
+    if (telegramAdapter) {
+        const telegramTyping = new TelegramTypingIndicator(telegramAdapter.bot)
+        typingManager.registerIndicator(PlatformEnum.TELEGRAM, telegramTyping);
+    }
+    
+    if (whatsappAdapter) {
+        const whatsappTyping = new WhatsAppTypingIndicator(whatsappAdapter.getClient())
+        typingManager.registerIndicator(PlatformEnum.WHATSAPP, whatsappTyping);
+    }
 
     //todo: почистить миграции
     //todo: использовать messageTypeEnum

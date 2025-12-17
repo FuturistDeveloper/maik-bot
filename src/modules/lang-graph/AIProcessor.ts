@@ -34,7 +34,7 @@ export class AIProcessor {
 
             let metadata = "";
             if (context.recentMessages.length <= 1) {
-                metadata = "\n" + this.prepareAiMetadataMessage(message.platform, message.metadata)
+                // metadata = "\n" + this.prepareAiMetadataMessage(message.platform, message.metadata)
             }
 
             const humanMessage = new HumanMessage({
@@ -90,7 +90,7 @@ export class AIProcessor {
     }
 
     prepareAiMetadataMessage(platform: PlatformEnum, metadata: IMessageMetadata): string {
-        console.log("metadata", metadata)
+        // console.log("metadata", metadata)
         switch (platform) {
             case PlatformEnum.WHATSAPP: {
                 return `МЕТАИНФОРМАЦИЯ:  Номер пользователя ${metadata.phoneNumber}`
